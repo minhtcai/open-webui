@@ -63,6 +63,13 @@ class SystemData(NotificationData):
     message: str = Field(min_length=1, max_length=2000)
 
 
+class ChatReportData(NotificationData):
+    message: str = Field(min_length=1, max_length=2000)
+    chat_id: str = Field(min_length=1, max_length=256)
+    chat_title: str = Field(default='', max_length=512)
+    model_name: str = Field(default='', max_length=512)
+
+
 DATA_TYPES = {
     'comment.created': NotificationData,
     'comment.replied': NotificationData,
@@ -73,7 +80,12 @@ DATA_TYPES = {
     'calendar.alert': ReminderData,
     'automation.run_failed': NotificationData,
     'system.announcement': SystemData,
+    'chat.reported': ChatReportData,
 }
+
+# Events that attach no resource. They are visible to their recipient without a resource access check:
+# a reported chat belongs to the reporter, not to the admins who receive the report.
+RESOURCELESS_EVENTS = ('system.announcement', 'chat.reported')
 
 
 async def emit_changes(user_ids):

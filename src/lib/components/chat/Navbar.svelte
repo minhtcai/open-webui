@@ -33,6 +33,10 @@
 	import SplitPanel from '../icons/SplitPanel.svelte';
 	import { isTemporaryChatId } from '$lib/utils/chatId';
 	import ChatParticipants from '$lib/components/common/ChatParticipants.svelte';
+	import ConfirmDialog from '$lib/components/common/ConfirmDialog.svelte';
+	import ExclamationTriangle from '../icons/ExclamationTriangle.svelte';
+	import { reportChatById } from '$lib/apis/chats';
+	import { toast } from 'svelte-sonner';
 
 	const i18n: any = getContext('i18n');
 
@@ -57,6 +61,23 @@
 	export let deleteChatHandler: (id: string) => void;
 
 	let closedBannerIds = [];
+
+	let showReportDialog = false;
+	$: canReport =
+		!!$config?.features?.enable_notifications && !!chat?.id && !isTemporaryChatId(chat.id) && !$temporaryChat;
+
+	const submitReport = async (message: string) => {
+		if (!message?.trim()) {
+			toast.error($i18n.t('Describe the problem.'));
+			return;
+		}
+		try {
+			await reportChatById(localStorage.token, chat.id, message.trim());
+			toast.success($i18n.t('Thanks! An administrator has been notified.'));
+		} catch (error) {
+			toast.error(`${error}`);
+		}
+	};
 
 	const getDismissedBannerIds = (): string[] => {
 		try {
@@ -88,7 +109,23 @@
 	{/if}
 {/snippet}
 
+{#snippet renderReportButton()}
+	{#if canReport}
+		<Tooltip content={$i18n.t('Report a problem')}>
+			<button
+				class="flex size-6 cursor-pointer items-center justify-center rounded-lg text-base-500 transition hover:bg-base-50/40 hover:text-base-700 dark:text-base-400 dark:hover:bg-base-800/40 dark:hover:text-base-200"
+				id="report-chat-button"
+				on:click={() => (showReportDialog = true)}
+				aria-label={$i18n.t('Report a problem')}
+			>
+				<ExclamationTriangle className="size-4.5" strokeWidth="1.5" />
+			</button>
+		</Tooltip>
+	{/if}
+{/snippet}
+
 {#snippet renderTabBarActions()}
+	{@render renderReportButton()}
 	{@render renderTemporaryChatToggle()}
 	{#if liveParticipants.length > 0}
 		<div class="flex h-6 shrink-0 items-center px-1">
@@ -99,7 +136,7 @@
 {/snippet}
 
 {#snippet renderChatActions()}
-	{#if !tabbed}{@render renderTemporaryChatToggle()}{/if}
+	{#if !tabbed}{@render renderReportButton()}{@render renderTemporaryChatToggle()}{/if}
 	{#if $user?.role === 'user' ? ($user?.permissions?.chat?.temporary ?? true) && !($user?.permissions?.chat?.temporary_enforced ?? false) : true}
 		{#if chat?.id && $temporaryChat}
 			<Tooltip content={$i18n.t(`Save Chat`)}>
@@ -317,3 +354,13 @@
 		{/if}
 	</div>
 </nav>
+
+<ConfirmDialog
+	bind:show={showReportDialog}
+	title={$i18n.t('Report a problem')}
+	message={$i18n.t('Describe what went wrong. Administrators will be notified and can open this chat.')}
+	confirmLabel={$i18n.t('Send report')}
+	input={true}
+	inputPlaceholder={$i18n.t('e.g. the assistant kept calling tools and never answered')}
+	on:confirm={(e) => submitReport(e.detail)}
+/>

@@ -1944,6 +1944,70 @@ async def pin_chat_by_id(
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail=ERROR_MESSAGES.DEFAULT())
 
 
+# Report Chat
+
+
+REPORTS_PER_HOUR = 10
+
+
+class ChatReportForm(BaseModel):
+    message: str = Field(min_length=1, max_length=2000)
+
+
+@router.post('/{id}/report', response_model=bool)
+async def report_chat_by_id(
+    id: str,
+    form_data: ChatReportForm,
+    user=Depends(get_verified_user),
+    db: AsyncSession = Depends(get_async_session),
+):
+    """Report a problem with one of the user's own chats; every admin gets an inbox notification."""
+    import time
+
+    from sqlalchemy import func, select
+
+    from open_webui.models.notifications import Notification, emit_changes, insert_notifications
+    from open_webui.models.users import User
+
+    if not await Config.get('notifications.enable'):
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail='Notifications are disabled.')
+    chat = await Chats.get_chat_by_id_and_user_id(id, user.id, db=db)
+    if not chat:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=ERROR_MESSAGES.NOT_FOUND)
+    message = form_data.message.strip()
+    if not message:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail='Describe the problem.')
+
+    since = time.time_ns() - 3600 * 10**9
+    recent = await db.scalar(
+        select(func.count(func.distinct(Notification.event_key))).where(
+            Notification.event_type == 'chat.reported',
+            Notification.actor_id == user.id,
+            Notification.created_at >= since,
+        )
+    )
+    if (recent or 0) >= REPORTS_PER_HOUR:
+        raise HTTPException(status_code=status.HTTP_429_TOO_MANY_REQUESTS, detail='Too many reports, try again later.')
+
+    admin_ids = (await db.scalars(select(User.id).where(User.role == 'admin'))).all()
+    models = (chat.chat or {}).get('models') or []
+    recipients = await insert_notifications(
+        recipients={admin_id: 'chat.reported' for admin_id in admin_ids},
+        event_key=f'chat:{id}:report:{uuid4()}',
+        actor_id=user.id,
+        data={
+            'message': message,
+            'chat_id': id,
+            'chat_title': (chat.title or '')[:512],
+            'model_name': str(models[0])[:512] if models else '',
+        },
+        db=db,
+    )
+    await db.commit()
+    await emit_changes(recipients)
+    return True
+
+
 # Clone Chat
 
 

@@ -1838,3 +1838,20 @@ export const downloadChatStats = async (
 
 	return [res, controller];
 };
+
+export const reportChatById = async (token: string, id: string, message: string) => {
+	const res = await fetch(`${WEBUI_API_BASE_URL}/chats/${encodeURIComponent(id)}/report`, {
+		method: 'POST',
+		headers: {
+			Accept: 'application/json',
+			'Content-Type': 'application/json',
+			...(token && { authorization: `Bearer ${token}` })
+		},
+		body: JSON.stringify({ message })
+	});
+	if (!res.ok) {
+		const err = await res.json().catch(() => ({}));
+		throw err?.detail ?? 'Could not send the report';
+	}
+	return res.json();
+};

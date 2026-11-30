@@ -30,9 +30,11 @@ def source_models():
 
 
 async def validate_source(event_type, resource_type, resource_id, object_type, object_id, db):
-    if event_type == 'system.announcement':
+    from open_webui.models.notifications import RESOURCELESS_EVENTS
+
+    if event_type in RESOURCELESS_EVENTS:
         if any((resource_type, resource_id, object_type, object_id)):
-            raise ValueError('System announcements cannot attach resources')
+            raise ValueError(f'{event_type} notifications cannot attach resources')
         return
     models = source_models()
     if (
@@ -210,6 +212,7 @@ async def eligible_recipients(recipients, resource_type, resource_id, actor_id, 
 
 async def visible_clause(user, db):
     from open_webui.models.config import Config
+    from open_webui.models.notifications import RESOURCELESS_EVENTS
 
     queries = await resource_queries(user, db=db)
     comments_enabled = await Config.get('comments.enable', db=db)
@@ -250,7 +253,7 @@ async def visible_clause(user, db):
             Notification.user_id == user.id,
             or_(
                 and_(
-                    Notification.event_type == 'system.announcement',
+                    Notification.event_type.in_(RESOURCELESS_EVENTS),
                     Notification.resource_type.is_(None),
                     Notification.object_type.is_(None),
                 ),

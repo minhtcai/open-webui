@@ -38,6 +38,13 @@
 	export const select = async (item: InboxItem) => {
 		const current = await inboxRequest<InboxItem>(`/${encodeURIComponent(item.id)}`, 'PATCH');
 		if (!alive) return;
+		if (current.event_type === 'chat.reported' && current.data.chat_id) {
+			if ($mobile) showSidebar.set(false);
+			await goto(`/c/${encodeURIComponent(current.data.chat_id)}`, {
+				state: { inbox: $page.state.inbox, inboxUserId: $page.state.inboxUserId }
+			});
+			return;
+		}
 		if (!current.resource_type) return;
 		const state = { inbox: $page.state.inbox, inboxUserId: $page.state.inboxUserId };
 		if ($mobile) showSidebar.set(false);

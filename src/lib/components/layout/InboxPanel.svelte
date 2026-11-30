@@ -11,6 +11,7 @@
 	import Spinner from '$lib/components/common/Spinner.svelte';
 	import Loader from '$lib/components/common/Loader.svelte';
 	import Bell from '$lib/components/icons/Bell.svelte';
+	import ChevronLeft from '$lib/components/icons/ChevronLeft.svelte';
 	import ProfileImage from '$lib/components/chat/Messages/ProfileImage.svelte';
 	import { WEBUI_API_BASE_URL } from '$lib/constants';
 	export let active = false;
@@ -33,7 +34,6 @@
 	// $i18n.t('This week')
 	// $i18n.t('Earlier')
 	// $i18n.t('Inbox')
-	// $i18n.t('Close inbox')
 	// $i18n.t('{{count}} new since you last checked')
 	const dateLabel = (timestamp: string) => {
 		const date = dayjs(Number(timestamp) / 1e6);
@@ -144,6 +144,20 @@
 	class="flex min-h-0 flex-1 flex-col pt-2.5"
 	style:display={active ? undefined : 'none'}
 >
+	<div class="flex shrink-0 items-center gap-1 px-1.5 pb-1">
+		<button
+			type="button"
+			class="flex items-center gap-1 rounded-lg px-1.5 py-1 text-xs font-medium text-base-600 transition-colors duration-75 hover:bg-base-100 hover:text-base-800 dark:text-base-300 dark:hover:bg-base-900 dark:hover:text-base-100"
+			aria-label={$i18n.t('Close inbox')}
+			on:click={() => {
+				onClose();
+				document.querySelector<HTMLElement>('[data-inbox-trigger]')?.focus();
+			}}
+		>
+			<ChevronLeft className="size-3.5" strokeWidth="2" />
+			{$i18n.t('Notifications')}
+		</button>
+	</div>
 	<div
 		class="min-h-0 flex-1 overflow-y-auto overscroll-contain px-1.5 pb-3"
 		class:flex={!items.length}
@@ -209,12 +223,12 @@
 							{shortTime(item.created_at)}
 						</time>
 					</div>
-					{#if item.title}
+					{#if item.title || item.data.chat_title}
 						<div
 							class="mt-0.5 truncate text-xs leading-[1.125rem] text-base-600 dark:text-base-400"
-							title={item.title}
+							title={item.title || item.data.chat_title}
 						>
-							{item.title}
+							{item.title || item.data.chat_title}
 						</div>
 					{/if}
 					{#if item.preview || item.data.message}

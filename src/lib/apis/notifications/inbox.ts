@@ -13,6 +13,8 @@ export type InboxItem = {
 	preview: string;
 	data: {
 		message?: string;
+		chat_id?: string;
+		chat_title?: string;
 		message_id?: string;
 		model_name?: string;
 		parent_id?: string;
@@ -54,6 +56,7 @@ export async function inboxRequest<T>(path: string, method = 'GET'): Promise<T> 
 // t('Upcoming event')
 // t('Automation failed')
 // t('Announcement')
+// t('{{name}} reported a problem')
 export const inboxLabels: Record<string, string> = {
 	'comment.created': '{{name}} commented',
 	'comment.replied': '{{name}} replied',
@@ -63,5 +66,6 @@ export const inboxLabels: Record<string, string> = {
 	'channel.replied': '{{name}} replied',
 	'calendar.alert': 'Upcoming event',
 	'automation.run_failed': 'Automation failed',
-	'system.announcement': 'Announcement'
+	'system.announcement': 'Announcement',
+	'chat.reported': '{{name}} reported a problem'
 };
